@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrismaX Fun Quiz</title>
+<style>
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  margin:0; padding:0;
+  display:flex; justify-content:center; align-items:center; flex-direction:column;
+  background: #202020; /* PrismaX Black */
+  color:#FFFFFF;
+}
+#quizContainer { 
+  width: 90%; max-width:600px; text-align:center; 
+  background: #DFD8D0; /* PrismaX Cream */
+  padding: 30px 20px; border-radius: 15px;
+  box-shadow: 0 0 30px rgba(0,0,0,0.6);
+  color:#202020;
+}
+#mascot { width: 200px; margin-bottom: 25px; }
+h2 { font-weight: bold; font-size:2em; margin-bottom:20px; color:#202020; text-shadow: 1px 1px 3px #000; }
+#question { font-weight:bold; font-size:1.2em; margin-bottom:15px; }
+button { cursor:pointer; border:none; border-radius:10px; transition:0.2s; font-weight:bold; }
+button:hover { opacity:0.9; }
+.option {
+  display:block; margin: 18px auto;
+  font-weight:bold; font-size:1.05em;
+  border:2px solid #202020;
+  border-radius:12px;
+  padding:12px 0; width:85%;
+  background:#FFFFFF;
+  color:#202020;
+  box-shadow:0 4px 8px rgba(0,0,0,0.4);
+}
+.option:hover { transform:scale(1.03); box-shadow:0 6px 12px rgba(0,0,0,0.6); }
+.correct { border-color:#00ffcc; background:#00ff66; color:#000; }
+.wrong { background:#ff3333; color:#fff; }
+#progressBar { width:100%; background:#202020; border-radius:5px; margin:15px 0; height:18px; }
+#progress { height:100%; width:0%; background:#00ffcc; border-radius:5px; transition:0.3s; }
+#timer { font-weight:bold; margin:10px 0; font-size:1.3em; color:#202020; }
+#startBtn { font-size:18px; padding:15px 30px; margin-top:20px; background:#202020; color:#DFD8D0; }
+#difficulty { margin-bottom:20px; }
+.difficultyBtn { margin:5px; padding:10px 20px; background:#202020; color:#DFD8D0; }
+</style>
+</head>
+<body>
+
+<img src="mascot.png" alt="PrismaX Mascot" id="mascot">
+
+<div id="quizContainer">
+  <h2>Welcome to PrismaX Fun Quiz</h2>
+
+  <div id="difficulty">
+    <button class="difficultyBtn" data-level="beginner">Beginner</button>
+    <button class="difficultyBtn" data-level="advanced">Advanced</button>
+  </div>
+
+  <div id="progressBar"><div id="progress"></div></div>
+  <div id="timer">Time: 10s</div>
+  <div id="question"></div>
+  <div id="options"></div>
+  <button id="startBtn" style="display:none;">Restart Quiz</button>
+</div>
+
+<audio id="bgMusic" src="music.mp3" loop></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script>
+const startBtn = document.getElementById("startBtn");
+const questionEl = document.getElementById("question");
+const optionsEl = document.getElementById("options");
+const progress = document.getElementById("progress");
+const timerEl = document.getElementById("timer");
+const diffBtns = document.querySelectorAll(".difficultyBtn");
+const bgMusic = document.getElementById("bgMusic");
+
+let quizData = [];
+let currentQuestion = 0;
+let score = 0;
+let timer;
+let timeLeft = 10;
+
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+
+// BEGINNER POOL (20 questions)
+const beginnerPool = [
+  {q:"What is the primary mission of PrismaX AI and how does it aim to shape the robotics era for global coordination?", 
+   options:["To build the world’s fastest humanoid robot","To create an open coordination layer for the global robotics ecosystem","To replace human workers","To launch a social media platform for robots"], 
+   answer:"To create an open coordination layer for the global robotics ecosystem"},
+  {q:"Which investment firm led the $11 million seed funding round that helped establish PrismaX's early development?", 
+   options:["Sequoia Capital","Binance Labs","A16Z (Andreessen Horowitz)","Coinbase Ventures"], 
+   answer:"A16Z (Andreessen Horowitz)"},
+  {q:"Which three foundational components make up the PrismaX ecosystem according to the whitepaper?", 
+   options:["Hardware, Software, and Sales","Data, Models, and Hardware","Teleoperation, Data, and Coordination","Mining, Trading, and Social"], 
+   answer:"Teleoperation, Data, and Coordination"},
+  {q:"What is the official utility token used within the PrismaX network to support its economy?", 
+   options:["$PRX","$ROBOT","$PIX","$AXI"], answer:"$PIX"},
+  {q:"How can users primarily earn Prisma Points on the platform?", 
+   options:["By buying robots","Through social engagement and completing platform tasks","By watching robot videos","By selling hardware"], 
+   answer:"Through social engagement and completing platform tasks"},
+  {q:"In PrismaX, what does 'Teleoperation' mean?", 
+   options:["Robots talking to each other","Humans remotely controlling robots to perform tasks","Automatic software updates","Robot battery management"], 
+   answer:"Humans remotely controlling robots to perform tasks"},
+  {q:"PrismaX bridges AI with which real-world domain?", 
+   options:["The Metaverse","The physical world","Space Exploration","Financial Markets"], answer:"The physical world"},
+  {q:"What role does PrismaX play in the robotics industry?", 
+   options:["Hardware manufacturer","Coordination and data layer","Robot repair shop","Logistics company"], answer:"Coordination and data layer"},
+  {q:"How can users participate without owning a robot?", 
+   options:["Cannot participate","By becoming a teleoperator or contributing data","Build your own robot","Move to HQ"], answer:"By becoming a teleoperator or contributing data"},
+  {q:"What is the 'Robot Fleet' interface?", 
+   options:["A game for kids","Dashboard to manage multiple robots","Shopping catalog","Training manual"], answer:"Dashboard to manage multiple robots"},
+  {q:"What type of data is PrismaX focused on?", 
+   options:["Text/chat logs","Real-world physical interaction data","Stock market history","User search history"], answer:"Real-world physical interaction data"},
+  {q:"What does 'Human-in-the-Loop' mean in PrismaX?", 
+   options:["Humans trapped inside robots","Humans provide guidance and data for AI","Robots have human faces","Humans approve every action"], answer:"Humans provide guidance and data for AI"},
+  {q:"Which industry is PrismaX NOT targeting?", 
+   options:["Logistics","Household chores","Underwater archaeology","Professional services/cooking"], answer:"Underwater archaeology"},
+  {q:"What is the 'Eval Engine'?", 
+   options:["Tool to benchmark/validate data","Robot motor","Token calculator","Customer chatbot"], answer:"Tool to benchmark/validate data"},
+  {q:"How many robots does PrismaX want to coordinate?", 
+   options:["Exactly 100","Only Tesla robots","Thousands across brands","Only robot vacuums"], answer:"Thousands across brands"},
+  {q:"What is 'Live Control'?", 
+   options:["TV show","Real-time remote operation","Internet switch","Control humans"], answer:"Real-time remote operation"},
+  {q:"Does PrismaX use blockchain?", 
+   options:["No","Yes for decentralized coordination","Only ads","Undecided"], answer:"Yes for decentralized coordination"},
+  {q:"Why is real-world data harder to get than text?", 
+   options:["Robots are shy","Requires physical hardware and diverse interactions","Text is expensive","No internet"], answer:"Requires physical hardware and diverse interactions"},
+  {q:"What is the 'Amplifier' in PrismaX ecosystem?", 
+   options:["Speaker","Membership/role boosting contributions","Battery","Speed booster"], answer:"Membership/role boosting contributions"},
+  {q:"Ultimate goal of teleoperation data?", 
+   options:["Watch humans work","Train AI models for autonomous tasks","Sell videos","Replace internet"], answer:"Train AI models for autonomous tasks"}
+];
+
+// ADVANCED POOL (20 questions)
+const advancedPool = [
+  {q:"What is the 'Physical AI Data Bottleneck' and why is it significant?", 
+   options:["Not enough electricity","Lack of high-quality diverse physical data","Robots slow","Too many humans"], 
+   answer:"Lack of high-quality diverse physical data"},
+  {q:"How does the 'Open Coordination Layer' prevent 'Isolated Oases'?", 
+   options:["Build physical bridges","Unified protocol for all robot brands","Force one brand","Ban private ownership"], 
+   answer:"Unified protocol for all robot brands"},
+  {q:"$PIX token function for reservations?", 
+   options:["Book hotel","Reserve network bandwidth","Gift card","No function"], 
+   answer:"Reserve network bandwidth"},
+  {q:"How does Eval Engine score data?", 
+   options:["Robot looks","Automated metrics and peer review","Weight","Random lottery"], 
+   answer:"Automated metrics and peer review"},
+  {q:"What are Quick-Return Bonuses (QRB)?", 
+   options:["Cashback","Incentives for efficient operators","Broken robot bonuses","Stock feature"], 
+   answer:"Incentives for efficient operators"},
+  {q:"Role of Decentralized Clearing Houses?", 
+   options:["Clean sensors","Manage settlement without central authority","Storage","Delete data"], 
+   answer:"Manage settlement without central authority"},
+  {q:"Define 'Multimodal Data'.", 
+   options:["Sound only","Vision+touch+movement","Multiple countries","Different fonts"], 
+   answer:"Vision+touch+movement"},
+  {q:"How is data kept tamper-proof?", 
+   options:["Lock robots","Cryptographic proofs + blockchain","Hire guards","Hide data"], 
+   answer:"Cryptographic proofs + blockchain"},
+  {q:"Robots-as-Miners concept?", 
+   options:["Dig gold","Earn tokens performing tasks","Build hardware","Work only at night"], 
+   answer:"Earn tokens performing tasks"},
+  {q:"Self-Reinforcing Flywheel effect?", 
+   options:["More data→better models","Literal spinning wheel","Marketing term","Robot charging"], 
+   answer:"More data→better models"},
+  {q:"What is a Teleoperation Trace?", 
+   options:["Drawing","Recorded actions & sensory data","GPS map","List of owners"], answer:"Recorded actions & sensory data"},
+  {q:"What are Intelligence Modules?", 
+   options:["Brains swapped between humans","Modular AI components","Robot limbs","Training course"], answer:"Modular AI components"},
+  {q:"How does PrismaX handle interoperability?", 
+   options:["Same motor","Standardized APIs & formats","One OS","Robots mimic each other"], answer:"Standardized APIs & formats"},
+  {q:"What is the Data Ingestion Layer?", 
+   options:["Robot's stomach","Tech stack to collect & prepare raw data","Robot eats electricity","Storage room"], answer:"Tech stack to collect & prepare raw data"},
+  {q:"Why is decentralized marketplace better?", 
+   options:["Cheaper ads","Prevents monopoly","Faster robots","Easy tax"], answer:"Prevents monopoly"},
+  {q:"How do Teleoperation Guilds function?", 
+   options:["Game groups","Manage operators & share rewards","Secret societies","Government"], answer:"Manage operators & share rewards"},
+  {q:"What is Floating Spot Pricing?", 
+   options:["Price based on color","Costs fluctuate by demand","Token price $1","Shipping cost"], answer:"Costs fluctuate by demand"},
+  {q:"What is the Foundation Model?", 
+   options:["Small calculator model","Large general-purpose Physical AI model","Weather model","Fashion model"], 
+   answer:"Large general-purpose Physical AI model"},
+  {q:"How does staking work in Teleoperation Guilds?", 
+   options:["Buy stakes (meat)","Lock tokens for quality & access","Not required","Stake physical robots"], 
+   answer:"Lock tokens for quality & access"},
+  {q:"What is the DePIN track?", 
+   options:["Department of networks","Decentralized Physical Infrastructure Networks","Deep programmable nodes","Digital private network"], 
+   answer:"Decentralized Physical Infrastructure Networks"}
+];
+
+// DIFFICULTY BUTTONS
+diffBtns.forEach(btn=>{
+  btn.onclick=()=>{
+    // Start music on first click
+    if(bgMusic.paused) bgMusic.play().catch(()=>console.log("User interaction needed to play music"));
+    
+    const pool = btn.dataset.level==="beginner" ? beginnerPool : advancedPool;
+    quizData = shuffle([...pool]).slice(0,10);
+    currentQuestion=0; score=0;
+    document.getElementById("difficulty").style.display="none";
+    startBtn.style.display="none";
+    showQuestion();
+  };
+});
+
+function showQuestion(){
+  if(currentQuestion>=quizData.length){ endQuiz(); return; }
+  timeLeft=10; timerEl.textContent=`Time: ${timeLeft}s`;
+  questionEl.textContent=quizData[currentQuestion].q;
+  optionsEl.innerHTML="";
+    
+  shuffle([...quizData[currentQuestion].options]).forEach(opt=>{
+    const btn=document.createElement("button");
+    btn.className="option"; btn.textContent=opt;
+    btn.onclick=()=>{
+      clearInterval(timer);
+      if(opt===quizData[currentQuestion].answer){ 
+        btn.classList.add("correct"); score++; 
+        confetti({particleCount:80,spread:70,origin:{y:0.6}}); 
+      } else btn.classList.add("wrong");
+      setTimeout(()=>{ currentQuestion++; updateProgress(); showQuestion(); },800);
+    };
+    optionsEl.appendChild(btn);
+  });
+
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    timeLeft--; timerEl.textContent=`Time: ${timeLeft}s`;
+    if(timeLeft<=0){ clearInterval(timer); currentQuestion++; updateProgress(); showQuestion(); }
+  },1000);
+
+  updateProgress();
+}
+
+function updateProgress(){ 
+  const percent = Math.min((currentQuestion/quizData.length)*100,100);
+  progress.style.width = percent+"%";
+}
+
+function endQuiz(){
+  questionEl.textContent=`Quiz Completed! Your Score: ${score}/${quizData.length}`;
+  optionsEl.innerHTML=""; startBtn.style.display="inline-block";
+  document.getElementById("difficulty").style.display="block";
+}
+
+startBtn.onclick=()=>{
+  currentQuestion=0; score=0;
+  quizData=[]; optionsEl.innerHTML=""; questionEl.textContent=""; progress.style.width="0%";
+};
+</script>
+
+</body>
+</html>
